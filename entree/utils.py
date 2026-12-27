@@ -37,7 +37,7 @@ def get_config_file():
     return configfile
 
 
-def read_config():
+def read_config(create=True):
     """Reads the config file
 
     Returns:
@@ -45,6 +45,8 @@ def read_config():
     """
     configfile = get_config_file()
     if not os.path.exists(configfile):
+        if not create:
+            return {}
         set_config()
     with open(configfile) as fil:
         return json.load(fil)
@@ -164,7 +166,7 @@ def render_template(filename, **kwargs):
 
 
 def copy_file_structure(
-    rootdir, path, replace=None, files_to_ignore=None, partial=None, zipf=None, template_root=None, **kwargs
+    rootdir, path, replace=None, files_to_ignore=None, partial=None, zipf=None, template_root=None, dry_run=False, **kwargs
 ):
     """Walks through the file structure and copy all directories and files.
 
@@ -183,10 +185,10 @@ def copy_file_structure(
         directory
         **kwargs: dictionary containing the variables for templating
     """
-    if not os.path.exists(rootdir) and zipf is None:
+    if not dry_run and not os.path.exists(rootdir) and zipf is None:
         raise IOError('Root directory not found: "' + rootdir + '"')
 
-    if not files_to_ignore:
+    if not files_to_ignore and not dry_run:
         files_to_ignore = get_config_param("files_to_ignore", [])
 
     if template_root is None:
@@ -216,7 +218,10 @@ def copy_file_structure(
         dst = os.path.join(rootdir, fname)
         if os.path.isdir(src):
             if not os.path.exists(dst) and zipf is None:
-                os.makedirs(dst)
+                if dry_run:
+                    print("Would create directory: {0}".format(dst))
+                else:
+                    os.makedirs(dst)
             copy_file_structure(
                 dst,
                 src,
@@ -225,9 +230,13 @@ def copy_file_structure(
                 files_to_ignore=files_to_ignore,
                 zipf=zipf,
                 template_root=template_root,
+                dry_run=dry_run,
                 **kwargs,
             )
         elif os.path.isfile(src):
+            if dry_run:
+                print("Would create file: {0}".format(dst))
+                continue
             file_content = render_template(src, **kwargs)
             create_general_file(dst, file_content, zipf=zipf)
 

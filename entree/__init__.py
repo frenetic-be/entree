@@ -86,7 +86,7 @@ def main():
     if submodule in CLASSES:
         CLASSES[submodule].main()
     else:
-        submodule = entree.utils.get_config_param("default_project_type", "python")
+        submodule = entree.utils.read_config(create=False).get("default_project_type", "python")
         if submodule not in CLASSES:
             raise ValueError("Invalid default project type. See `entree -m` " "for possible options.")
         CLASSES[submodule].main(modname=args[0])
