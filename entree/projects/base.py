@@ -90,6 +90,7 @@ class ProjectBase(object):
         msg += "    -d, --dir: Specifies the directory where to create\n"
         msg += "               the project files. By default, it is the\n"
         msg += "               current directory.\n\n"
+        msg += "    --dry-run: list destinations without writing files.\n\n"
         if cls.single_file:
             msg += "    -s, --single-file: creates a single file instead of\n"
             msg += "                       a complete package.\n\n"
@@ -121,9 +122,9 @@ class ProjectBase(object):
         return ""
 
     @classmethod
-    def get_config(cls):
+    def get_config(cls, create=True):
         """Gets project-specific configuration"""
-        config = read_config()
+        config = read_config(create=create)
         if "project_config" not in config:
             return config
         if cls.__name__ not in config["project_config"]:
@@ -152,7 +153,7 @@ class ProjectBase(object):
             )
 
     @classmethod
-    def create_all(cls, rootdir, modname, partial=None, add_to_existing=False):
+    def create_all(cls, rootdir, modname, partial=None, add_to_existing=False, dry_run=False):
         """Creates all project files and directories
 
         Args:
@@ -160,6 +161,7 @@ class ProjectBase(object):
             modname (str): the module name
 
         Keyword args:
+            dry_run (bool): preview paths without writing to disk.
             partial (str, default=None): name of the partial build that you
                 want to use. Partial build names are defined in the config
                 file
@@ -172,10 +174,14 @@ class ProjectBase(object):
         else:
             # Create project directory
             projectdir = os.path.join(rootdir, modname)
-            create_dirs(rootdir, projectdir)
+            if dry_run:
+                if not os.path.exists(projectdir):
+                    print("Would create directory: {0}".format(projectdir))
+            else:
+                create_dirs(rootdir, projectdir)
 
         # Read config file and set creation_date
-        config = cls.get_config()
+        config = cls.get_config(create=not dry_run)
         creation_date = datetime.datetime.now()
 
         if partial:
@@ -196,6 +202,7 @@ class ProjectBase(object):
             projectdir,
             cls.template_path(),
             replace=cls.replace,
+            dry_run=dry_run,
             partial=partial,
             files_to_ignore=files_to_ignore,
             modname=modname,
@@ -217,7 +224,7 @@ class ProjectBase(object):
             options.append(("s", "single-file"))
 
         short_options = "".join(option[0] for option in options)
-        long_options = [option[1] for option in options]
+        long_options = [option[1] for option in options] + ["dry-run"]
 
         try:
             opts, args = getopt.getopt(sys.argv[2:], short_options, long_options)
@@ -227,11 +234,14 @@ class ProjectBase(object):
 
         add_to_existing = False
         rootdir = "./"
+        dry_run = False
         single_file = False
         partial = None
         for opt, arg in opts:
             if opt in ("-h", "--help"):
                 cls.usage(0)
+            elif opt == "--dry-run":
+                dry_run = True
             elif opt in ("-a", "--add"):
                 add_to_existing = True
             elif opt in ("-d", "--dir"):
@@ -252,7 +262,11 @@ class ProjectBase(object):
         else:
             modname = args[0]
 
-        if single_file:
+        if dry_run and not os.path.exists(rootdir):
+            raise IOError('Root directory not found: "' + rootdir + '"')
+        if single_file and dry_run:
+            print("Would create file: {0}".format(os.path.join(rootdir, modname)))
+        elif single_file:
             cls.create_one(rootdir, modname)
         else:
-            cls.create_all(rootdir, modname, add_to_existing=add_to_existing, partial=partial)
+            cls.create_all(rootdir, modname, add_to_existing=add_to_existing, partial=partial, dry_run=dry_run)

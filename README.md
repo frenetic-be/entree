@@ -160,6 +160,13 @@ All of this can be configured per project type. For example, if you never want t
 }
 ```
 
+#### Preview a project
+
+Run `entree python --dry-run demo` to list the directories and files for
+`demo` without creating them or initializing a config file. The preview
+also supports `--dir`, `--add`, `--partial` and `--single-file`. It lists
+destinations only and does not render contents or check for file conflicts.
+
 #### Partial builts
 
 You can also create custom partial builts for a given project if you often use a specific configuration. For example,
